@@ -92,6 +92,24 @@ const FEATURES = [
   },
 ];
 
+const STEPS = [
+  {
+    num: "01",
+    title: "Open on any TV",
+    desc: "Launch the AirBeam TV app on Android TV / Google TV, or open the Web Receiver in any Smart TV browser. A clean QR code and 6-digit PIN appear instantly.",
+  },
+  {
+    num: "02",
+    title: "Auto-detected on Wi-Fi",
+    desc: "Open AirBeam on your laptop or phone. Nearby TVs on the same Wi-Fi appear automatically — no router setup, cables, or accounts required.",
+  },
+  {
+    num: "03",
+    title: "Mirror everything in 1 tap",
+    desc: "Stream your full screen, camera, local videos, photo slideshows, web links, or quick text overlays with crisp low-latency WebRTC.",
+  },
+];
+
 const COMPATIBILITY = [
   "Android TV",
   "Google TV",
@@ -139,6 +157,7 @@ export function Website() {
     publishedAt: null,
     htmlUrl: BRAND.github.releasesUrl,
     isLive: false,
+    isPrerelease: false,
     assetsByKey: {},
   });
 
@@ -241,6 +260,26 @@ export function Website() {
         </div>
       </header>
 
+      <section id="how-it-works" className="site-section" style={{ paddingBottom: 40 }}>
+        <div className="site-section-head">
+          <h2 className="site-h2">Up and mirroring in seconds.</h2>
+          <p className="site-sub">No accounts. No dongles. No cloud latency. Just your screen and your TV.</p>
+        </div>
+        <div className="steps-grid">
+          {STEPS.map((step) => (
+            <div key={step.num} className="step-card">
+              <span className="step-num">STEP {step.num}</span>
+              <h3 style={{ margin: "0 0 8px", fontSize: 19, fontWeight: 600, letterSpacing: "-0.02em" }}>
+                {step.title}
+              </h3>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "var(--ab-text-secondary)" }}>
+                {step.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section id="features" className="site-section">
         <div className="site-section-head">
           <h2 className="site-h2">Share everything. Effortlessly.</h2>
@@ -315,10 +354,24 @@ export function Website() {
         <div className="site-section-head">
           <h2 className="site-h2">Download {BRAND.name}.</h2>
           <p className="site-sub">
-            {release.isLive
-              ? `Latest release ${release.tagName} — automatically built from GitHub Actions.`
-              : `Release binaries (${release.tagName}) are automatically published via GitHub Actions when you push a release tag.`}
+            One unified codebase built automatically for every platform — always up to date from GitHub Releases.
           </p>
+          <div className="dl-status-bar">
+            <span className={release.isLive ? "ab-dot ab-dot-live" : "ab-dot ab-dot-busy"} />
+            <span>
+              {release.isLive
+                ? `Live release ${release.tagName}${release.isPrerelease ? " (rolling build)" : ""}`
+                : "Checking GitHub Releases for latest binaries..."}
+            </span>
+            <a
+              href={release.htmlUrl}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: "var(--ab-accent)", textDecoration: "none", fontWeight: 500 }}
+            >
+              View all →
+            </a>
+          </div>
         </div>
 
         <div className="dl-grid">
@@ -339,11 +392,14 @@ export function Website() {
                     rel={asset ? undefined : "noreferrer"}
                   >
                     <div>
-                      <div style={{ fontSize: 14, fontWeight: 600 }}>{rule.label}</div>
+                      <div className="dl-row-meta">
+                        <span style={{ fontSize: 14, fontWeight: 600 }}>{rule.label}</span>
+                        {rule.recommended && <span className="dl-rec">Recommended</span>}
+                      </div>
                       <div style={{ fontSize: 12, color: "var(--ab-text-secondary)" }}>{rule.osHint}</div>
                     </div>
                     <span className="ab-pill" style={{ fontSize: 12 }}>
-                      {asset ? formatBytes(asset.size) : "Release"}
+                      {asset ? `Download · ${formatBytes(asset.size)}` : "Release"}
                     </span>
                   </a>
                 );

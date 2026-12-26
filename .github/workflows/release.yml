@@ -99,7 +99,8 @@ jobs:
       - run: npm install
       - run: npm run build:packages
       - name: Generate platform icons
-        run: npx --workspace @airbeam/desktop tauri icon apps/desktop/src-tauri/icons/icon.png
+        working-directory: apps/desktop
+        run: npx tauri icon src-tauri/icons/icon.png
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

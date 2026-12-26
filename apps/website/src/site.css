@@ -339,6 +339,73 @@
   background: var(--ab-bg-elevated);
 }
 
+/* How It Works 3-step row */
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+@media (max-width: 780px) {
+  .steps-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.step-card {
+  background: var(--ab-bg-elevated);
+  border: 1px solid var(--ab-border);
+  border-radius: 24px;
+  padding: 28px;
+  position: relative;
+  box-shadow: var(--ab-shadow-sm);
+}
+
+.step-num {
+  font-family: var(--ab-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ab-accent);
+  background: var(--ab-accent-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  margin-bottom: 16px;
+}
+
+/* Downloads badge */
+.dl-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--ab-bg-elevated);
+  border: 1px solid var(--ab-border);
+  font-size: 13px;
+  color: var(--ab-text-secondary);
+  margin-top: 18px;
+}
+
+.dl-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dl-rec {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ab-accent);
+  background: var(--ab-accent-soft);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
 /* Pillars */
 .pillars {
   display: grid;
