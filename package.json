@@ -1,0 +1,30 @@
+{
+  "name": "airbeam",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AirBeam — Minimal, Apple-inspired cross-platform screen mirroring and casting for every TV.",
+  "workspaces": [
+    "packages/*",
+    "apps/web-app",
+    "apps/desktop",
+    "apps/website"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace @airbeam/web-app run dev",
+    "dev:site": "npm --workspace @airbeam/website run dev",
+    "dev:desktop": "npm --workspace @airbeam/desktop run dev",
+    "build:packages": "npm --workspace @airbeam/brand run build && npm --workspace @airbeam/protocol run build && npm --workspace @airbeam/ui run build",
+    "build:web": "npm --workspace @airbeam/web-app run build",
+    "build:site": "npm --workspace @airbeam/website run build",
+    "build:desktop-ui": "npm --workspace @airbeam/desktop run build",
+    "build": "npm run build:packages && npm run build:web && npm run build:site && npm run build:desktop-ui",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm --workspace @airbeam/protocol run test"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

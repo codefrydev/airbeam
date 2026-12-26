@@ -1,0 +1,144 @@
+name: Release All Platforms
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-web:
+    name: Build Web Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm install
+      - run: npm run build:packages
+      - run: npm run build:web
+      - name: Zip web bundle
+        run: |
+          mkdir -p release-assets
+          (cd apps/web-app/dist && zip -r ../../../release-assets/AirBeam-Web.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web-app/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-web
+          path: release-assets/AirBeam-Web.zip
+
+  build-desktop:
+    name: Build Desktop (${{ matrix.label }})
+    needs: build-web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            label: Windows x64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            label: macOS ARM64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            label: macOS Intel
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            label: Linux x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install Linux dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm install
+      - run: npm run build:packages
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.event.inputs.tag || github.ref_name }}
+          releaseName: AirBeam ${{ github.event.inputs.tag || github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          args: --target ${{ matrix.target }}
+
+  build-android:
+    name: Build Android & Android TV APKs
+    needs: build-web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web-app/dist
+      - name: Bundle web receiver & sender into Android assets
+        run: |
+          mkdir -p apps/android/tv/src/main/assets/web
+          mkdir -p apps/android/mobile/src/main/assets/web
+          cp -r apps/web-app/dist/* apps/android/tv/src/main/assets/web/
+          cp -r apps/web-app/dist/* apps/android/mobile/src/main/assets/web/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Android TV & Mobile APKs
+        working-directory: apps/android
+        run: |
+          gradle :tv:assembleDebug :mobile:assembleDebug --no-daemon
+          mkdir -p ../../release-assets
+          cp tv/build/outputs/apk/debug/tv-debug.apk ../../release-assets/AirBeam-AndroidTV.apk
+          cp mobile/build/outputs/apk/debug/mobile-debug.apk ../../release-assets/AirBeam-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-android
+          path: release-assets/*.apk
+
+  publish-extras:
+    name: Publish Web, Android & Checksums
+    needs: [build-web, build-desktop, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: collected
+      - name: Generate SHA-256 checksums
+        run: |
+          mkdir -p final-assets
+          find collected -type f \( -name "*.apk" -o -name "*.zip" \) -exec cp {} final-assets/ \;
+          (cd final-assets && sha256sum * > SHA256SUMS.txt)
+      - name: Upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "AirBeam $TAG" --generate-notes
+          gh release upload "$TAG" final-assets/* --clobber

@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds
+dist/
+dist-pages/
+build/
+target/
+*.tsbuildinfo
+
+# Tauri / Rust
+apps/desktop/src-tauri/target/
+
+# Android
+apps/android/.gradle/
+apps/android/build/
+apps/android/*/build/
+apps/android/local.properties
+apps/android/tv/src/main/assets/web/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Env / OS
+.env
+.env.local
+.DS_Store
+Thumbs.db
+*.log
