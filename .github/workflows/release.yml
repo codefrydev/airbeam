@@ -104,7 +104,15 @@ jobs:
         with:
           projectPath: apps/desktop
           tagName: ${{ needs.meta.outputs.tag }}
-          releaseName: AirBeam ${{ needs.meta.outputs.tag }}
+          releaseName: AirBeam ${{ needs.meta.outputs.tag }} — Initial Release
+          releaseBody: |
+            Initial version of AirBeam.
+
+            - Zero-APK screen mirroring & camera casting to Google TV and Android TV (built-in Google Cast)
+            - Optional AirBeam TV APK for Fire TV, Android TV boxes, and 60 fps WebRTC pairing
+            - Hotspot-safe automatic Wi-Fi TV discovery (Desktop & Android Mobile)
+            - Desktop apps for Windows, macOS (Apple Silicon & Intel), and Linux (.AppImage, .deb, .rpm)
+            - Android Mobile APK, Android TV / Google TV APK, and self-hosted Web Bundle
           releaseDraft: false
           prerelease: ${{ needs.meta.outputs.prerelease }}
           args: --target ${{ matrix.target }}
@@ -177,11 +185,12 @@ jobs:
           PRERELEASE: ${{ needs.meta.outputs.prerelease }}
           SHA: ${{ github.sha }}
         run: |
+          NOTES="Initial version of AirBeam — zero-APK screen mirroring & casting for Google TV, Android TV, Windows, macOS, Linux, Android, and Web."
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             if [ "$PRERELEASE" = "true" ]; then
-              gh release create "$TAG" --repo "$REPO" --target "$SHA" --title "AirBeam $TAG" --prerelease --generate-notes
+              gh release create "$TAG" --repo "$REPO" --target "$SHA" --title "AirBeam $TAG — Initial Release" --notes "$NOTES" --prerelease
             else
-              gh release create "$TAG" --repo "$REPO" --target "$SHA" --title "AirBeam $TAG" --generate-notes
+              gh release create "$TAG" --repo "$REPO" --target "$SHA" --title "AirBeam $TAG — Initial Release" --notes "$NOTES" --latest
             fi
           fi
           gh release upload "$TAG" final-assets/* --repo "$REPO" --clobber

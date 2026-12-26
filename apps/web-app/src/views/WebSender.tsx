@@ -32,6 +32,29 @@ import {
 
 type ConnectionState = "disconnected" | "connecting" | "connected" | "streaming" | "error";
 
+interface MobileDiscoveredTv {
+  host: string;
+  name: string;
+  model?: string | null;
+  port: number;
+  hasAirBeam: boolean;
+  hasCast: boolean;
+  platform: string;
+}
+
+declare global {
+  interface Window {
+    AirBeamMobile?: {
+      getLocalIp?: () => string;
+      startDiscovery?: () => void;
+      castUrl?: (host: string, url: string, contentType: string, title: string) => void;
+      stopCast?: () => void;
+    };
+    onAirBeamTvsFound?: (tvs: MobileDiscoveredTv[]) => void;
+    onAirBeamCastResult?: (res: { ok: boolean; error?: string | null }) => void;
+  }
+}
+
 const MODES: { id: SharingMode; title: string; subtitle: string; icon: typeof IconScreen }[] = [
   { id: "screen", title: "Screen", subtitle: "Full display & audio", icon: IconScreen },
   { id: "camera", title: "Camera", subtitle: "Live camera & mic", icon: IconCamera },
@@ -58,6 +81,11 @@ export function WebSender() {
   const [mediaTitle, setMediaTitle] = useState("");
   const [textInput, setTextInput] = useState("");
   const [stats, setStats] = useState<SessionStats | null>(null);
+  const [isMobileApp, setIsMobileApp] = useState(false);
+  const [nearbyTvs, setNearbyTvs] = useState<MobileDiscoveredTv[]>([]);
+  const [scanningTvs, setScanningTvs] = useState(false);
+  const [selectedCastTv, setSelectedCastTv] = useState<MobileDiscoveredTv | null>(null);
+  const [directCasting, setDirectCasting] = useState(false);
 
   const previewRef = useRef<HTMLVideoElement | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -90,6 +118,63 @@ export function WebSender() {
       setStatusMessage(`Ready to pair with ${parsed.name ?? parsed.host}.`);
     }
   }, []);
+
+  // Wire Android Mobile native Wi-Fi TV auto-discovery & zero-APK Google Cast bridge
+  useEffect(() => {
+    if (!window.AirBeamMobile?.startDiscovery) return;
+    setIsMobileApp(true);
+
+    window.onAirBeamTvsFound = (tvs) => {
+      if (Array.isArray(tvs)) {
+        setNearbyTvs(tvs);
+      }
+      setScanningTvs(false);
+    };
+
+    window.onAirBeamCastResult = (res) => {
+      if (res.ok) {
+        setDirectCasting(true);
+        setStatusMessage("Playing directly on your Google TV (no TV app needed!)");
+      } else {
+        setDirectCasting(false);
+        setStatusMessage(res.error || "Could not cast to TV.");
+      }
+    };
+
+    setScanningTvs(true);
+    window.AirBeamMobile.startDiscovery();
+
+    return () => {
+      window.onAirBeamTvsFound = undefined;
+      window.onAirBeamCastResult = undefined;
+    };
+  }, []);
+
+  function scanMobileTvs() {
+    if (!window.AirBeamMobile?.startDiscovery) return;
+    setScanningTvs(true);
+    window.AirBeamMobile.startDiscovery();
+  }
+
+  function handleMobileDirectCast(target: MobileDiscoveredTv, rawUrl: string) {
+    const clean = rawUrl.trim();
+    if (!/^https?:\/\//i.test(clean)) {
+      setStatusMessage("Paste a direct http:// or https:// video, audio, or image URL.");
+      return;
+    }
+    const lower = clean.toLowerCase();
+    const contentType = lower.endsWith(".mp3")
+      ? "audio/mpeg"
+      : lower.endsWith(".png")
+        ? "image/png"
+        : lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+          ? "image/jpeg"
+          : lower.endsWith(".webm")
+            ? "video/webm"
+            : "video/mp4";
+    setStatusMessage(`Casting directly to ${target.name}...`);
+    window.AirBeamMobile?.castUrl?.(target.host, clean, contentType, "AirBeam Mobile Cast");
+  }
 
   useEffect(() => {
     return () => {
@@ -459,6 +544,109 @@ export function WebSender() {
       <main className="wa-main">
         <div className="wa-grid-2">
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            {isMobileApp && (
+              <section className="ab-card wa-panel">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Nearby TVs on Wi-Fi</h2>
+                  <button className="ab-btn ab-btn-secondary ab-btn-sm" onClick={scanMobileTvs} disabled={scanningTvs}>
+                    {scanningTvs ? "Scanning..." : "Refresh"}
+                  </button>
+                </div>
+
+                {nearbyTvs.length === 0 ? (
+                  <div style={{ fontSize: 13, color: "var(--ab-text-tertiary)", lineHeight: 1.5 }}>
+                    {scanningTvs
+                      ? "Looking for Google TV, Android TV, and AirBeam receivers on your Wi-Fi..."
+                      : "No TVs detected yet. Tap Refresh to scan again, or enter the TV IP address below."}
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {nearbyTvs.map((tv) => (
+                      <button
+                        key={tv.host}
+                        className="ab-btn ab-btn-secondary"
+                        style={{
+                          justifyContent: "space-between",
+                          borderRadius: 14,
+                          padding: "12px 14px",
+                          width: "100%",
+                          borderColor: host === tv.host ? "var(--ab-accent)" : undefined,
+                        }}
+                        onClick={() => {
+                          setHost(tv.host);
+                          setPort(String(tv.hasAirBeam ? tv.port : BRAND.network.signalingPort));
+                          setTargetName(tv.name);
+                          setSelectedCastTv(tv.hasCast && !tv.hasAirBeam ? tv : null);
+                          setStatusMessage(
+                            tv.hasAirBeam
+                              ? `Selected ${tv.name}. Enter the 6-digit PIN shown on the TV.`
+                              : `Found ${tv.name} (${tv.host}) — ready for direct Google Cast.`
+                          );
+                        }}
+                      >
+                        <span style={{ textAlign: "left" }}>
+                          <div style={{ fontSize: 14, fontWeight: 600, color: "var(--ab-text)" }}>{tv.name}</div>
+                          <div style={{ fontSize: 11, color: "var(--ab-text-secondary)" }}>
+                            {tv.host}
+                            {tv.model ? ` · ${tv.model}` : ""}
+                          </div>
+                        </span>
+                        <span className="ab-pill" style={{ fontSize: 11 }}>
+                          <span className={tv.hasAirBeam ? "ab-dot ab-dot-live" : "ab-dot"} />
+                          {tv.hasAirBeam ? "AirBeam Ready" : "Google TV · Cast"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {selectedCastTv && (
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: 12,
+                      borderRadius: 14,
+                      background: "var(--ab-accent-soft)",
+                      border: "1px solid rgba(41, 151, 255, 0.25)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 600 }}>
+                      Direct Cast to {selectedCastTv.name} (No TV App Needed)
+                    </div>
+                    <input
+                      className="ab-input"
+                      placeholder="https://example.com/video.mp4 or photo URL"
+                      value={mediaUrlInput}
+                      onChange={(e) => setMediaUrlInput(e.target.value)}
+                    />
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        className="ab-btn ab-btn-primary ab-btn-sm"
+                        onClick={() => handleMobileDirectCast(selectedCastTv, mediaUrlInput)}
+                      >
+                        Cast URL to TV
+                      </button>
+                      {directCasting && (
+                        <button
+                          className="ab-btn ab-btn-danger ab-btn-sm"
+                          onClick={() => {
+                            window.AirBeamMobile?.stopCast?.();
+                            setDirectCasting(false);
+                            setStatusMessage("Stopped casting.");
+                          }}
+                        >
+                          Stop
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
             <section className="ab-card wa-panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
                 <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Connect to TV</h2>

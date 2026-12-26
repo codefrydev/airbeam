@@ -24,11 +24,9 @@ function BaseIcon({ size = 20, children, ...props }: IconProps) {
 export function BrandMark({ size = 22, ...props }: IconProps) {
   return (
     <BaseIcon size={size} {...props}>
-      <rect x="3" y="4" width="18" height="12" rx="2.5" />
-      <path d="M8 20h8" />
-      <path d="M12 16v4" />
-      <path d="M9.5 11.5a3.5 3.5 0 0 1 5 0" />
-      <circle cx="12" cy="13" r="0.7" fill="currentColor" stroke="none" />
+      <path d="M8.5 16H5a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 5 4h14a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 19 16h-3.5" />
+      <path d="m8 19 4-6 4 6" stroke="currentColor" strokeWidth={2} />
+      <path d="M12 13v-4" opacity={0.45} />
     </BaseIcon>
   );
 }

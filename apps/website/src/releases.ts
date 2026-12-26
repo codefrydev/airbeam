@@ -23,7 +23,7 @@ export type VisitorOs =
   | "ios"
   | "other";
 
-const DIRECT_BASE = `https://github.com/${BRAND.github.owner}/${BRAND.github.repo}/releases/download/latest`;
+const DIRECT_BASE = `https://github.com/${BRAND.github.owner}/${BRAND.github.repo}/releases/latest/download`;
 
 /**
  * Guaranteed direct download links for the rolling `latest` release.
@@ -123,9 +123,9 @@ function mapRelease(data: RawGitHubRelease): ReleaseInfo {
     }
   }
   return {
-    tagName: data.tag_name || "latest",
+    tagName: data.tag_name || `v${BRAND.version}`,
     publishedAt: data.published_at || null,
-    htmlUrl: data.html_url || `${BRAND.github.releasesUrl}/tag/latest`,
+    htmlUrl: data.html_url || `${BRAND.github.releasesUrl}/latest`,
     isLive: (data.assets?.length ?? 0) > 0,
     isPrerelease: Boolean(data.prerelease),
     assetsByKey,
@@ -133,16 +133,16 @@ function mapRelease(data: RawGitHubRelease): ReleaseInfo {
 }
 
 /**
- * Queries GitHub Releases list (includes pre-releases like the rolling `latest` tag),
- * falling back cleanly to direct `releases/download/latest/...` URLs.
+ * Queries GitHub Releases list (prefers the official Latest release like `v1.0.0`),
+ * falling back cleanly to GitHub's permanent `releases/latest/download/...` URLs.
  */
 export async function fetchLatestRelease(): Promise<ReleaseInfo> {
   const fallback: ReleaseInfo = {
-    tagName: "latest",
+    tagName: `v${BRAND.version}`,
     publishedAt: null,
-    htmlUrl: `${BRAND.github.releasesUrl}/tag/latest`,
+    htmlUrl: `${BRAND.github.releasesUrl}/latest`,
     isLive: true,
-    isPrerelease: true,
+    isPrerelease: false,
     assetsByKey: { ...FALLBACK_ASSETS },
   };
 

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { BRAND, formatBytes, RELEASE_ASSET_RULES } from "@airbeam/brand";
 import {
-  BrandMark,
   IconArrowRight,
   IconCamera,
   IconChevronDown,
@@ -31,47 +30,46 @@ const PREVIEW_SCENES: Record<
   PreviewMode,
   {
     label: string;
+    pill: string;
     badge: string;
+    image: string;
     title: string;
     mobileTitle?: string;
-    subtitle: string;
-    mobileSubtitle?: string;
-    gradient: string;
+    meta: string;
   }
 > = {
   screen: {
     label: "Screen",
-    badge: "1080p · 60 fps · 6 ms",
-    title: "Desktop mirrored live.",
-    mobileTitle: "Phone mirrored live.",
-    subtitle: "Crisp low-latency WebRTC over your home Wi-Fi.",
-    mobileSubtitle: "Mirror your phone, camera & apps straight to any TV.",
-    gradient:
-      "radial-gradient(circle at 22% 20%, rgba(41,151,255,0.45), transparent 52%), radial-gradient(circle at 82% 85%, rgba(94,92,230,0.35), transparent 48%), #070709",
+    pill: "Living Room TV",
+    badge: "● LIVE",
+    image: "./hero-screen.jpg",
+    title: "Desktop → TV",
+    mobileTitle: "Phone → TV",
+    meta: "1080p · 60 fps · Zero APK",
   },
   video: {
     label: "Video",
-    badge: "Direct LAN Stream",
-    title: "Cinema-smooth playback.",
-    subtitle: "Cast local videos or stream URLs without cloud uploads.",
-    gradient:
-      "radial-gradient(circle at 75% 25%, rgba(255,159,10,0.38), transparent 48%), radial-gradient(circle at 20% 80%, rgba(255,55,95,0.3), transparent 50%), #08070a",
+    pill: "Cinema Stream",
+    badge: "4K HDR",
+    image: "./hero-video.jpg",
+    title: "Alpine Twilight",
+    meta: "1:42 / 3:18 · Direct Wi-Fi",
   },
   photos: {
     label: "Photos",
-    badge: "Slideshow · Crossfade",
-    title: "Memories on the big screen.",
-    subtitle: "Share albums straight from your phone or laptop.",
-    gradient:
-      "radial-gradient(circle at 30% 75%, rgba(52,199,89,0.38), transparent 50%), radial-gradient(circle at 75% 20%, rgba(48,209,88,0.22), transparent 45%), #060908",
+    pill: "Gallery",
+    badge: "1 / 12",
+    image: "./hero-photos.jpg",
+    title: "Golden Cove",
+    meta: "Original HD · Slideshow",
   },
   link: {
     label: "Link & Note",
-    badge: "Instant Push",
-    title: "Send URLs & notes in a tap.",
-    subtitle: "Hand off links, Wi-Fi passwords, or quick text overlays.",
-    gradient:
-      "radial-gradient(circle at 50% 18%, rgba(100,210,255,0.35), transparent 50%), radial-gradient(circle at 80% 80%, rgba(0,113,227,0.32), transparent 50%), #06080d",
+    pill: "Instant Beam",
+    badge: "● PUSHED",
+    image: "./hero-link.jpg",
+    title: "airbeam.app",
+    meta: "Opened on Living Room TV",
   },
 };
 
@@ -261,11 +259,11 @@ export function Website() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
   const [release, setRelease] = useState<ReleaseInfo>({
-    tagName: "latest",
+    tagName: `v${BRAND.version}`,
     publishedAt: null,
-    htmlUrl: `${BRAND.github.releasesUrl}/tag/latest`,
+    htmlUrl: `${BRAND.github.releasesUrl}/latest`,
     isLive: true,
-    isPrerelease: true,
+    isPrerelease: false,
     assetsByKey: { ...FALLBACK_ASSETS },
   });
 
@@ -286,7 +284,13 @@ export function Website() {
       <nav className="site-nav">
         <div className="site-nav-inner">
           <a href="#" className="site-brand">
-            <BrandMark size={20} />
+            <img
+              src="./brand-icon.png"
+              alt="AirBeam logo"
+              width={24}
+              height={24}
+              style={{ borderRadius: 6, display: "block" }}
+            />
             <span>{BRAND.name}</span>
           </a>
           <div className="site-links">
@@ -305,9 +309,12 @@ export function Website() {
       </nav>
 
       <header className="site-hero">
+        <div className="hero-ambient" aria-hidden="true" />
+        <img src="./brand-icon.png" alt="" aria-hidden="true" className="hero-ambient-icon" />
+
         <div className="site-eyebrow">
           <span className="ab-dot ab-dot-live" />
-          <span>{release.tagName} · No TV App Required · Open Source</span>
+          <span>{release.tagName} · No TV App Required</span>
         </div>
 
         <h1 className="site-h1">
@@ -316,9 +323,8 @@ export function Website() {
           <span>On every TV.</span>
         </h1>
 
-        <p className="site-lead">
-          Zero-install Google Cast mirroring for Google TV &amp; Chromecast, hotspot-safe Wi-Fi
-          auto-discovery, and native cross-platform apps — completely private over local Wi-Fi.
+        <p className="site-lead" style={{ maxWidth: 440, margin: "18px auto 28px" }}>
+          Mirror to any TV over Wi-Fi. No cables. No cloud.
         </p>
 
         <div className="site-cta-row">
@@ -335,25 +341,58 @@ export function Website() {
 
         <div className="hero-stage">
           <div className="hero-tv-bezel">
-            <div className="hero-tv-screen-bg" style={{ background: scene.gradient }} />
+            <img
+              key={scene.image}
+              src={scene.image}
+              alt={`${scene.label} preview`}
+              className="hero-tv-bg-img"
+            />
+            <div className="hero-tv-vignette" aria-hidden="true" />
             <div className="hero-tv-content">
               <div className="hero-tv-top">
                 <span className="ab-pill hero-tv-status">
                   <span className="ab-dot ab-dot-live" />
-                  {isMobileView ? "Phone · AirBeam" : "Living Room TV · AirBeam"}
+                  {scene.pill}
                 </span>
-                <span className="hero-tv-badge">
-                  {scene.badge}
-                </span>
+                <span className="hero-tv-badge">{scene.badge}</span>
               </div>
-              <div className="hero-tv-text">
-                <div className="hero-tv-title">
-                  {isMobileView && scene.mobileTitle ? scene.mobileTitle : scene.title}
+
+              {previewMode === "link" ? (
+                <div className="hero-link-card">
+                  <img src="./hero-mark.png" alt="" aria-hidden="true" className="hero-mini-mark" />
+                  <div>
+                    <div className="hero-link-title">{scene.title}</div>
+                    <div className="hero-link-sub">{scene.meta}</div>
+                  </div>
                 </div>
-                <div className="hero-tv-sub">
-                  {isMobileView && scene.mobileSubtitle ? scene.mobileSubtitle : scene.subtitle}
+              ) : (
+                <div className="hero-bottom-overlay">
+                  {previewMode === "video" && (
+                    <div className="hero-scrubber" aria-hidden="true">
+                      <span>1:42</span>
+                      <div className="hero-scrubber-track">
+                        <div className="hero-scrubber-fill" />
+                      </div>
+                      <span>3:18</span>
+                    </div>
+                  )}
+                  <div className="hero-tv-bottom-row">
+                    <div className="hero-caption-left">
+                      <div className="hero-tv-title">
+                        {isMobileView && scene.mobileTitle ? scene.mobileTitle : scene.title}
+                      </div>
+                      <div className="hero-tv-sub">{scene.meta}</div>
+                    </div>
+                    {previewMode === "screen" && (
+                      <img
+                        src="./hero-mark.png"
+                        alt="AirBeam beam icon"
+                        className="hero-corner-mark"
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
             <div className="hero-home-bar" aria-hidden="true" />
             <img
@@ -708,7 +747,13 @@ export function Website() {
       <footer className="site-footer">
         <div className="site-footer-inner">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <BrandMark size={18} />
+            <img
+              src="./brand-icon.png"
+              alt="AirBeam logo"
+              width={22}
+              height={22}
+              style={{ borderRadius: 5, display: "block" }}
+            />
             <strong style={{ color: "var(--ab-text)" }}>{BRAND.name}</strong>
             <span>· {release.tagName} · {BRAND.license} License</span>
           </div>
