@@ -15,6 +15,15 @@ fn get_primary_ip() -> String {
 }
 
 #[tauri::command]
+async fn discover_devices(timeout_ms: Option<u64>) -> Vec<discovery::DiscoveredDevice> {
+    tauri::async_runtime::spawn_blocking(move || {
+        discovery::discover_devices(timeout_ms.unwrap_or(1100))
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
 fn start_signaling_server(port: u16, state: State<'_, ServerState>) -> Result<bool, String> {
     let mut guard = state.shutdown.lock().map_err(|e| e.to_string())?;
     if guard.is_some() {
@@ -45,6 +54,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_primary_ip,
+            discover_devices,
             start_signaling_server,
             stop_signaling_server
         ])

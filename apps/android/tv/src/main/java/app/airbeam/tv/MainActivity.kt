@@ -20,6 +20,7 @@ import java.net.NetworkInterface
 class MainActivity : AppCompatActivity() {
     private val signalingPort = 8765
     private var server: AirBeamSignalingServer? = null
+    private var beacon: AirBeamDiscoveryBeacon? = null
     private var nsdManager: NsdManager? = null
     private var registrationListener: NsdManager.RegistrationListener? = null
     private lateinit var webView: WebView
@@ -33,6 +34,11 @@ class MainActivity : AppCompatActivity() {
             it.isReuseAddr = true
             it.start()
         }
+        val tvDisplayName = Build.MODEL.ifBlank { "AirBeam TV" }
+        beacon = AirBeamDiscoveryBeacon(
+            deviceName = tvDisplayName,
+            signalingPort = signalingPort
+        ).also { it.start() }
         registerMdnsService()
 
         webView = WebView(this)
@@ -112,6 +118,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         try {
             registrationListener?.let { nsdManager?.unregisterService(it) }
+            beacon?.stop()
             server?.stop(500)
         } catch (_: Exception) {
             // Ignore shutdown errors

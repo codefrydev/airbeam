@@ -2,19 +2,41 @@ name: Release All Platforms
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
   workflow_dispatch:
     inputs:
       tag:
         description: "Release tag (e.g. v1.0.0)"
-        required: true
-        default: "v1.0.0"
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
+  meta:
+    name: Resolve Release Tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.set.outputs.tag }}
+      prerelease: ${{ steps.set.outputs.prerelease }}
+    steps:
+      - id: set
+        run: |
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build-web:
     name: Build Web Bundle
     runs-on: ubuntu-latest
@@ -37,12 +59,12 @@ jobs:
           path: apps/web-app/dist
       - uses: actions/upload-artifact@v4
         with:
-          name: asset-web
+          name: AirBeam-Web
           path: release-assets/AirBeam-Web.zip
 
   build-desktop:
     name: Build Desktop (${{ matrix.label }})
-    needs: build-web
+    needs: [meta, build-web]
     strategy:
       fail-fast: false
       matrix:
@@ -76,15 +98,17 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: npm install
       - run: npm run build:packages
+      - name: Generate platform icons
+        run: npx --workspace @airbeam/desktop tauri icon apps/desktop/src-tauri/icons/icon.png
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: apps/desktop
-          tagName: ${{ github.event.inputs.tag || github.ref_name }}
-          releaseName: AirBeam ${{ github.event.inputs.tag || github.ref_name }}
+          tagName: ${{ needs.meta.outputs.tag }}
+          releaseName: AirBeam ${{ needs.meta.outputs.tag }}
           releaseDraft: false
-          prerelease: false
+          prerelease: ${{ needs.meta.outputs.prerelease }}
           args: --target ${{ matrix.target }}
 
   build-android:
@@ -119,12 +143,13 @@ jobs:
           cp mobile/build/outputs/apk/debug/mobile-debug.apk ../../release-assets/AirBeam-Android.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: asset-android
+          name: AirBeam-Android-APKs
           path: release-assets/*.apk
 
   publish-extras:
     name: Publish Web, Android & Checksums
-    needs: [build-web, build-desktop, build-android]
+    if: always() && (needs.build-web.result == 'success' || needs.build-android.result == 'success')
+    needs: [meta, build-web, build-desktop, build-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -134,11 +159,22 @@ jobs:
         run: |
           mkdir -p final-assets
           find collected -type f \( -name "*.apk" -o -name "*.zip" \) -exec cp {} final-assets/ \;
-          (cd final-assets && sha256sum * > SHA256SUMS.txt)
+          if [ "$(ls -A final-assets)" ]; then
+            (cd final-assets && sha256sum * > SHA256SUMS.txt)
+          fi
       - name: Upload to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          PRERELEASE: ${{ needs.meta.outputs.prerelease }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "AirBeam $TAG" --generate-notes
-          gh release upload "$TAG" final-assets/* --clobber
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$PRERELEASE" = "true" ]; then
+              gh release create "$TAG" --title "AirBeam $TAG" --prerelease --generate-notes
+            else
+              gh release create "$TAG" --title "AirBeam $TAG" --generate-notes
+            fi
+          fi
+          if [ "$(ls -A final-assets)" ]; then
+            gh release upload "$TAG" final-assets/* --clobber
+          fi

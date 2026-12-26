@@ -30,6 +30,16 @@ import {
 
 type Tab = "send" | "receive";
 
+interface DiscoveredTv {
+  id: string;
+  name: string;
+  platform: string;
+  role: string;
+  host: string;
+  port: number;
+  version: string;
+}
+
 async function tryInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T | null> {
   try {
     const mod = await import("@tauri-apps/api/core");
@@ -48,6 +58,8 @@ export function DesktopApp() {
   // Sender state
   const [host, setHost] = useState("");
   const [targetPin, setTargetPin] = useState("");
+  const [nearbyTvs, setNearbyTvs] = useState<DiscoveredTv[]>([]);
+  const [scanning, setScanning] = useState(false);
   const [mode, setMode] = useState<SharingMode>("screen");
   const [quality, setQuality] = useState<QualityPresetId>("1080p60");
   const [status, setStatus] = useState("Ready to mirror to any TV on your Wi-Fi.");
@@ -80,6 +92,25 @@ export function DesktopApp() {
       if (ip) setLocalIp(ip);
     });
   }, []);
+
+  async function scanForTvs() {
+    setScanning(true);
+    const found = await tryInvoke<DiscoveredTv[]>("discover_devices", {
+      timeoutMs: 1100,
+    });
+    if (Array.isArray(found)) {
+      setNearbyTvs(found);
+    }
+    setScanning(false);
+  }
+
+  // Automatically discover Android TV / Google TV receivers on Wi-Fi every 5s
+  useEffect(() => {
+    if (tab !== "send") return;
+    scanForTvs();
+    const id = window.setInterval(scanForTvs, 5000);
+    return () => window.clearInterval(id);
+  }, [tab]);
 
   async function toggleReceiverServer() {
     if (serverRunning) {
@@ -256,6 +287,55 @@ export function DesktopApp() {
         {tab === "send" ? (
           <div className="dk-grid">
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <section className="ab-card dk-card">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Nearby TVs on Wi-Fi</h2>
+                  <button className="ab-btn ab-btn-secondary ab-btn-sm" onClick={scanForTvs} disabled={scanning}>
+                    {scanning ? "Scanning..." : "Refresh"}
+                  </button>
+                </div>
+                {nearbyTvs.length === 0 ? (
+                  <div style={{ fontSize: 13, color: "var(--ab-text-tertiary)", padding: "8px 0" }}>
+                    {scanning
+                      ? "Looking for AirBeam TV receivers on your local network..."
+                      : "No TVs detected yet. Open AirBeam TV on your Android TV / Google TV on the same Wi-Fi, or enter its IP below."}
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {nearbyTvs.map((tv) => (
+                      <button
+                        key={`${tv.host}:${tv.port}`}
+                        className="ab-btn ab-btn-secondary"
+                        style={{
+                          justifyContent: "space-between",
+                          borderRadius: 14,
+                          padding: "12px 14px",
+                          width: "100%",
+                          borderColor: host === tv.host ? "var(--ab-accent)" : undefined,
+                        }}
+                        onClick={() => {
+                          setHost(tv.host);
+                          setStatus(`Selected ${tv.name} (${tv.host}). Enter the 6-digit PIN shown on the TV.`);
+                        }}
+                      >
+                        <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <IconTv size={18} />
+                          <span style={{ textAlign: "left" }}>
+                            <div style={{ fontSize: 14, fontWeight: 600, color: "var(--ab-text)" }}>{tv.name}</div>
+                            <div style={{ fontSize: 11, color: "var(--ab-text-secondary)" }}>
+                              {tv.host}:{tv.port} · {tv.platform}
+                            </div>
+                          </span>
+                        </span>
+                        <span className="ab-pill" style={{ fontSize: 11 }}>
+                          {host === tv.host ? "Selected" : "Select"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+
               <section className="ab-card dk-card">
                 <h2 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 600 }}>Target TV</h2>
                 <div style={{ display: "grid", gridTemplateColumns: "1.3fr 0.8fr auto", gap: 10 }}>
