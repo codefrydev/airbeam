@@ -168,9 +168,9 @@ jobs:
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             if [ "$PRERELEASE" = "true" ]; then
-              gh release create "$TAG" --title "AirBeam $TAG" --prerelease --generate-notes
+              gh release create "$TAG" --target "${{ github.sha }}" --title "AirBeam $TAG" --prerelease --generate-notes
             else
-              gh release create "$TAG" --title "AirBeam $TAG" --generate-notes
+              gh release create "$TAG" --target "${{ github.sha }}" --title "AirBeam $TAG" --generate-notes
             fi
           fi
           if [ "$(ls -A final-assets)" ]; then
