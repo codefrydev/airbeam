@@ -12,7 +12,7 @@ export const BRAND = {
   license: "MIT",
   github: {
     /** Update these two values when you push to your own GitHub repository. */
-    owner: "airbeam-app",
+    owner: "abhijeetunreal",
     repo: "airbeam",
     get repoUrl() {
       return `https://github.com/${this.owner}/${this.repo}`;
