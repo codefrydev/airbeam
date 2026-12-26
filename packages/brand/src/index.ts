@@ -120,7 +120,7 @@ export const RELEASE_ASSET_RULES: PlatformAssetRule[] = [
     shortLabel: "TV Receiver (.apk)",
     group: "tv",
     osHint: "Android TV 8+, Google TV, Fire TV",
-    pattern: /androidtv|tv.*\.apk$/i,
+    pattern: /android[-_]?tv.*\.apk$|[-_]tv\.apk$/i,
     recommended: true,
   },
   {
@@ -129,7 +129,7 @@ export const RELEASE_ASSET_RULES: PlatformAssetRule[] = [
     shortLabel: "Android (.apk)",
     group: "mobile",
     osHint: "Android 9+ phones & tablets",
-    pattern: /(?<!tv)android.*\.apk$|mobile.*\.apk$/i,
+    pattern: /airbeam[-_]?android\.apk$|android(?![-_]?tv).*\.apk$|mobile.*\.apk$/i,
     recommended: true,
   },
   {

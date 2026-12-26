@@ -3,10 +3,13 @@ import { BRAND } from "@airbeam/brand";
 import {
   buildRtcConfiguration,
   buildSignalingWsUrl,
+  createInitialSessionState,
   encodeWebSenderQrUrl,
   formatPin,
   generatePin,
   isSignalMessage,
+  reduceReceiverSignal,
+  type DeviceInfo,
   type MediaCastPayload,
   type PhotoSlideItem,
   type SignalMessage,
@@ -72,6 +75,20 @@ export function TvReceiver() {
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+  const sessionStateRef = useRef(createInitialSessionState(pin));
+
+  const receiverInfo: DeviceInfo = useMemo(
+    () => ({
+      id: "tv_receiver",
+      name: tvName,
+      role: "receiver",
+      platform: "android-tv",
+      host: hostIp,
+      port,
+      version: BRAND.version,
+    }),
+    [tvName, hostIp, port]
+  );
 
   const qrUrl = useMemo(
     () =>
@@ -101,25 +118,19 @@ export function TvReceiver() {
     if (!window.AirBeamNative && !window.location.search.includes("host=")) {
       return;
     }
-    const targetHost = new URLSearchParams(window.location.search).get("host") || hostIp;
-    if (targetHost && targetHost !== hostIp) setHostIp(targetHost);
+    const queryHost = new URLSearchParams(window.location.search).get("host");
+    if (queryHost && queryHost !== hostIp) setHostIp(queryHost);
+    // Inside Android TV WebView, connect to loopback so local signaling works even if Wi-Fi IP changes
+    const wsConnectHost = window.AirBeamNative ? "127.0.0.1" : queryHost || hostIp;
 
-    const ws = new WebSocket(buildSignalingWsUrl(targetHost, port));
+    const ws = new WebSocket(buildSignalingWsUrl(wsConnectHost, port));
     wsRef.current = ws;
 
     ws.onopen = () => {
       ws.send(
         JSON.stringify({
           type: "hello",
-          device: {
-            id: "tv_receiver",
-            name: tvName,
-            role: "receiver",
-            platform: "android-tv",
-            host: targetHost,
-            port,
-            version: BRAND.version,
-          },
+          device: receiverInfo,
           pin,
         } satisfies SignalMessage)
       );
@@ -135,16 +146,27 @@ export function TvReceiver() {
       if (!isSignalMessage(msg)) return;
 
       switch (msg.type) {
-        case "pair_request":
-          sessionIdRef.current = "sess_live";
-          setSenderName(msg.from.name);
-          setStatus("connecting");
+        case "pair_request": {
+          const reduced = reduceReceiverSignal(sessionStateRef.current, receiverInfo, msg);
+          sessionStateRef.current = reduced.nextState;
+          if (reduced.reply && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(reduced.reply));
+          }
+          if (reduced.reply?.type === "pair_accept") {
+            sessionIdRef.current = reduced.reply.sessionId;
+            setSenderName(msg.from.name);
+            setStatus("connecting");
+          }
           break;
-        case "session_start":
+        }
+        case "session_start": {
+          const reduced = reduceReceiverSignal(sessionStateRef.current, receiverInfo, msg);
+          sessionStateRef.current = reduced.nextState;
           sessionIdRef.current = msg.sessionId;
           setSenderName(msg.senderName);
           setStatus("live");
           break;
+        }
         case "rtc_offer": {
           const pc = new RTCPeerConnection(buildRtcConfiguration());
           pcRef.current = pc;
@@ -206,6 +228,7 @@ export function TvReceiver() {
           window.setTimeout(() => setToast(null), 9000);
           break;
         case "session_stop":
+          sessionStateRef.current = createInitialSessionState(pin);
           stopActiveView();
           break;
       }

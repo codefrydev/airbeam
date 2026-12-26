@@ -1,12 +1,8 @@
 use futures_util::{SinkExt, StreamExt};
-use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Arc;
 use tokio::net::TcpListener;
-use tokio::sync::{broadcast, Mutex};
+use tokio::sync::broadcast;
 use tokio_tungstenite::{accept_async, tungstenite::Message};
-
-type ClientMap = Arc<Mutex<HashMap<SocketAddr, broadcast::Sender<String>>>>;
 
 /// Minimal LAN WebSocket signaling hub.
 /// Relays JSON signaling messages (pair_request, pair_accept, rtc_offer, rtc_answer, rtc_ice,
@@ -21,7 +17,6 @@ pub async fn run_signaling_server(
         .map_err(|e| format!("Failed to bind {bind_addr}: {e}"))?;
 
     let (hub_tx, _) = broadcast::channel::<(SocketAddr, String)>(128);
-    let _clients: ClientMap = Arc::new(Mutex::new(HashMap::new()));
 
     loop {
         tokio::select! {

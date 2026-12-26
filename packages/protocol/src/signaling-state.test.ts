@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RELEASE_ASSET_RULES } from "@airbeam/brand";
 import {
   buildSignalingWsUrl,
   createInitialSessionState,
@@ -140,5 +141,16 @@ describe("receiver signaling state machine", () => {
     });
     expect(stopped.nextState.phase).toBe("idle");
     expect(stopped.nextState.sessionId).toBeNull();
+  });
+});
+
+describe("release asset matching rules", () => {
+  it("maps Android TV and Android Mobile APKs distinctly without collision", () => {
+    const tvRule = RELEASE_ASSET_RULES.find((r) => r.key === "android-tv")!;
+    const mobileRule = RELEASE_ASSET_RULES.find((r) => r.key === "android-mobile")!;
+    expect(tvRule.pattern.test("AirBeam-AndroidTV.apk")).toBe(true);
+    expect(mobileRule.pattern.test("AirBeam-AndroidTV.apk")).toBe(false);
+    expect(mobileRule.pattern.test("AirBeam-Android.apk")).toBe(true);
+    expect(tvRule.pattern.test("AirBeam-Android.apk")).toBe(false);
   });
 });

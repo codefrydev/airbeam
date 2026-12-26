@@ -71,14 +71,27 @@ class AirBeamDiscoveryBeacon(
             start()
         }
 
-        // Also send a gentle periodic announcement every 2.5s
+        // Also send a gentle periodic announcement every 2.5s to both global & subnet broadcast
         broadcastThread = Thread {
-            val broadcastAddr = InetAddress.getByName("255.255.255.255")
+            val targets = mutableSetOf<InetAddress>(InetAddress.getByName("255.255.255.255"))
+            try {
+                val ifaces = java.net.NetworkInterface.getNetworkInterfaces()
+                while (ifaces != null && ifaces.hasMoreElements()) {
+                    val iface = ifaces.nextElement()
+                    if (!iface.isUp || iface.isLoopback) continue
+                    for (ia in iface.interfaceAddresses) {
+                        ia.broadcast?.let { targets.add(it) }
+                    }
+                }
+            } catch (_: Exception) {
+            }
             while (running.get()) {
                 try {
                     val payload = buildPayload()
-                    val pkt = DatagramPacket(payload, payload.size, broadcastAddr, discoveryPort)
-                    socket?.send(pkt)
+                    for (addr in targets) {
+                        val pkt = DatagramPacket(payload, payload.size, addr, discoveryPort)
+                        socket?.send(pkt)
+                    }
                 } catch (_: Exception) {
                     // Ignore transient Wi-Fi error
                 }
