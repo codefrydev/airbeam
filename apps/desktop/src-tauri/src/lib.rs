@@ -16,11 +16,7 @@ fn get_primary_ip() -> String {
 
 #[tauri::command]
 async fn discover_devices(timeout_ms: Option<u64>) -> Vec<discovery::DiscoveredDevice> {
-    tauri::async_runtime::spawn_blocking(move || {
-        discovery::discover_devices(timeout_ms.unwrap_or(1100))
-    })
-    .await
-    .unwrap_or_default()
+    discovery::discover_devices_hybrid(timeout_ms.unwrap_or(900)).await
 }
 
 #[tauri::command]

@@ -96,9 +96,9 @@ export function DesktopApp() {
   async function scanForTvs() {
     setScanning(true);
     const found = await tryInvoke<DiscoveredTv[]>("discover_devices", {
-      timeoutMs: 1100,
+      timeoutMs: 900,
     });
-    if (Array.isArray(found)) {
+    if (Array.isArray(found) && found.length > 0) {
       setNearbyTvs(found);
     }
     setScanning(false);
@@ -108,7 +108,7 @@ export function DesktopApp() {
   useEffect(() => {
     if (tab !== "send") return;
     scanForTvs();
-    const id = window.setInterval(scanForTvs, 5000);
+    const id = window.setInterval(scanForTvs, 6000);
     return () => window.clearInterval(id);
   }, [tab]);
 
@@ -295,10 +295,10 @@ export function DesktopApp() {
                   </button>
                 </div>
                 {nearbyTvs.length === 0 ? (
-                  <div style={{ fontSize: 13, color: "var(--ab-text-tertiary)", padding: "8px 0" }}>
+                  <div style={{ fontSize: 13, color: "var(--ab-text-tertiary)", padding: "8px 0", lineHeight: 1.55 }}>
                     {scanning
-                      ? "Looking for AirBeam TV receivers on your local network..."
-                      : "No TVs detected yet. Open AirBeam TV on your Android TV / Google TV on the same Wi-Fi, or enter its IP below."}
+                      ? `Scanning your Wi-Fi subnet (${localIp.split(".").slice(0, 3).join(".")}.x) for AirBeam TV...`
+                      : `No TVs found on ${localIp.split(".").slice(0, 3).join(".")}.x yet. Open AirBeam TV on your Android TV / Google TV (same Wi-Fi), or type the TV IP address shown on screen below.`}
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

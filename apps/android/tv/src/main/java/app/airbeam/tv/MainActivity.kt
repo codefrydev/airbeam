@@ -21,6 +21,7 @@ class MainActivity : AppCompatActivity() {
     private val signalingPort = 8765
     private var server: AirBeamSignalingServer? = null
     private var beacon: AirBeamDiscoveryBeacon? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
     private var nsdManager: NsdManager? = null
     private var registrationListener: NsdManager.RegistrationListener? = null
     private lateinit var webView: WebView
@@ -29,6 +30,16 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        try {
+            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            multicastLock = wifi.createMulticastLock("airbeam_discovery").apply {
+                setReferenceCounted(true)
+                acquire()
+            }
+        } catch (_: Exception) {
+            // Optional on devices without Wi-Fi multicast lock support
+        }
 
         server = AirBeamSignalingServer(signalingPort).also {
             it.isReuseAddr = true
@@ -120,6 +131,9 @@ class MainActivity : AppCompatActivity() {
             registrationListener?.let { nsdManager?.unregisterService(it) }
             beacon?.stop()
             server?.stop(500)
+            if (multicastLock?.isHeld == true) {
+                multicastLock?.release()
+            }
         } catch (_: Exception) {
             // Ignore shutdown errors
         }
