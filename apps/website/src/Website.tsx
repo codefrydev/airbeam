@@ -92,21 +92,98 @@ const FEATURES = [
   },
 ];
 
+const KPIS = [
+  {
+    value: "0",
+    label: "TV Apps Required",
+    sub: "Built-in Google Cast works out of the box on Google TV & Chromecast.",
+  },
+  {
+    value: "1080p",
+    label: "Crisp HD Mirroring",
+    sub: "Adaptive VP8 & VP9 streaming with automatic decoder recovery.",
+  },
+  {
+    value: "150 ms",
+    label: "Fast Pipeline",
+    sub: "Isolated per-session chunked streaming for smooth switching.",
+  },
+  {
+    value: "100%",
+    label: "Private Local Wi-Fi",
+    sub: "Zero cloud servers, no accounts, hotspot-safe ARP discovery.",
+  },
+];
+
 const STEPS = [
   {
     num: "01",
-    title: "Open on any TV",
-    desc: "Launch the AirBeam TV app on Android TV / Google TV, or open the Web Receiver in any Smart TV browser. A clean QR code and 6-digit PIN appear instantly.",
+    title: "Detected instantly on Wi-Fi",
+    desc: "Open AirBeam on your computer. Nearby Google TV, Android TV, Chromecast, and Smart TVs appear automatically using hotspot-safe ARP, mDNS, and SSDP discovery.",
   },
   {
     num: "02",
-    title: "Auto-detected on Wi-Fi",
-    desc: "Open AirBeam on your laptop or phone. Nearby TVs on the same Wi-Fi appear automatically — no router setup, cables, or accounts required.",
+    title: "No app required on your TV",
+    desc: "Click your Google TV and start mirroring right away via built-in Google Cast — zero APK sideloading, zero accounts, zero dongles.",
   },
   {
     num: "03",
-    title: "Mirror everything in 1 tap",
-    desc: "Stream your full screen, camera, local videos, photo slideshows, web links, or quick text overlays with crisp low-latency WebRTC.",
+    title: "Mirror everything seamlessly",
+    desc: "Share your full screen, any app window, live camera, videos, photos, web links, or quick text overlays — with optional WebRTC TV app for 60 fps.",
+  },
+];
+
+const TV_COMPAT_TIERS = [
+  {
+    badge: "No TV App Needed",
+    badgeGreen: true,
+    title: "Google TV & Android TV (Cast Built-In)",
+    desc: "Works out of the box with zero APK install on Google TV, Chromecast, Sony Bravia, TCL, Hisense, Skyworth, Mi TV, OnePlus TV, and Nvidia Shield via built-in Google Cast.",
+  },
+  {
+    badge: "Optional APK · 60 fps",
+    badgeGreen: false,
+    title: "Fire TV & Android TV Boxes",
+    desc: "For Amazon Fire TV, AOSP or older Android TV boxes without Google Cast — or for ultra-low-latency 60 fps WebRTC — install AirBeam-AndroidTV.apk once and pair with a 6-digit PIN or QR code.",
+  },
+  {
+    badge: "No TV App Needed",
+    badgeGreen: true,
+    title: "Samsung, LG & Other Smart TVs",
+    desc: "On Samsung Tizen, LG webOS, Roku, and non-Android Smart TVs, simply open the hosted Web Receiver URL (/app/#/tv) in the TV's built-in browser — zero installation required.",
+  },
+];
+
+const COMPARISON_ROWS: { feature: string; cast: string; webrtc: string; browser: string }[] = [
+  {
+    feature: "Install required on TV",
+    cast: "None (Zero-APK)",
+    webrtc: "AirBeam TV APK",
+    browser: "None (TV Browser)",
+  },
+  {
+    feature: "Auto-discovery on Wi-Fi & Hotspot",
+    cast: "Instant (ARP + Cast + mDNS)",
+    webrtc: "Instant (Beacon + mDNS)",
+    browser: "QR code + 6-digit PIN",
+  },
+  {
+    feature: "Entire screen & app windows",
+    cast: "720p / 1080p VP8 & VP9",
+    webrtc: "1080p 60 fps WebRTC",
+    browser: "1080p WebRTC",
+  },
+  {
+    feature: "Live camera & URL / media casting",
+    cast: "Built-in",
+    webrtc: "Built-in",
+    browser: "Built-in",
+  },
+  {
+    feature: "Smart TV compatibility",
+    cast: "Google TV · Android TV · Chromecast",
+    webrtc: "Android TV · Google TV · Fire TV",
+    browser: "Samsung · LG · Any TV browser",
   },
 ];
 
@@ -127,24 +204,28 @@ const COMPATIBILITY = [
 
 const FAQS = [
   {
-    q: "How do I install AirBeam on my Android TV or Google TV?",
-    a: "Download AirBeam TV (.apk) from the Downloads section above. You can sideload it via the Downloader app on your TV, a USB drive, or run `adb install AirBeam-AndroidTV.apk`. Once opened, it shows a QR code and 6-digit PIN.",
+    q: "Do I need to install an app on my Google TV or Android TV?",
+    a: "No. AirBeam uses built-in Google Cast (CastV2) directly over Wi-Fi, so you can mirror your screen, camera, and media right out of the box with zero APK installation. An optional AirBeam TV APK is available if you want 60 fps WebRTC pairing with a 6-digit PIN.",
+  },
+  {
+    q: "Will AirBeam slow down or disconnect other devices on my Wi-Fi hotspot?",
+    a: "No. Discovery uses a gentle ARP-first approach with single-shot queries on open and pauses during streaming — designed specifically to keep both home routers and phone hotspots rock-solid.",
   },
   {
     q: "Does AirBeam work on Samsung, LG, or other Smart TVs?",
-    a: "Yes. Open the built-in web browser on your Smart TV and visit the hosted Web Receiver URL (`/app/#/tv`). It delivers the same minimal 10-foot pairing screen with zero installation required.",
+    a: "Yes. Open the built-in web browser on your Smart TV and visit the hosted Web Receiver URL (`/app/#/tv`). It delivers a clean 10-foot QR/PIN receiver with zero installation required.",
   },
   {
     q: "Do my screen frames go through the internet or any cloud server?",
-    a: "No. AirBeam is LAN-first and privacy-first. Discovery, pairing, and WebRTC video streams stay directly between your devices on your local Wi-Fi network.",
+    a: "No. AirBeam is local-first and private by architecture. Discovery, pairing, and live video streams stay directly between your devices on your Wi-Fi network.",
   },
   {
-    q: "Why does the download button always point to the newest version?",
-    a: "Every push to a release tag on GitHub automatically triggers GitHub Actions to build installers for Windows, macOS, Linux, Android Mobile, Android TV, and Web. This page queries the latest GitHub Release dynamically.",
+    q: "Why do download links always point to the newest version?",
+    a: "Every push to GitHub automatically triggers GitHub Actions to build Windows, macOS, Linux, Android Mobile, Android TV, and Web binaries. This page dynamically loads assets and SHA-256 checksums directly from GitHub Releases.",
   },
   {
     q: "Can I use AirBeam from an iPhone or iPad?",
-    a: "Yes. Tap 'Open Web Sender' in Safari and choose Share → Add to Home Screen to install the lightweight PWA sender immediately with no App Store wait.",
+    a: "Yes. Tap 'Open Web Sender' in Safari and choose Share → Add to Home Screen to install the lightweight PWA sender immediately with zero App Store wait.",
   },
 ];
 
@@ -199,7 +280,7 @@ export function Website() {
       <header className="site-hero">
         <div className="site-eyebrow">
           <span className="ab-dot ab-dot-live" />
-          <span>{release.tagName} · Open-source · Zero cloud</span>
+          <span>{release.tagName} · No TV App Required · Open Source</span>
         </div>
 
         <h1 className="site-h1">
@@ -208,7 +289,10 @@ export function Website() {
           <span>On every TV.</span>
         </h1>
 
-        <p className="site-lead">{BRAND.description}</p>
+        <p className="site-lead">
+          Zero-install Google Cast mirroring for Google TV &amp; Chromecast, hotspot-safe Wi-Fi
+          auto-discovery, and native cross-platform apps — completely private over local Wi-Fi.
+        </p>
 
         <div className="site-cta-row">
           <a href={primaryCta.href} className="ab-btn ab-btn-primary ab-btn-lg">
@@ -257,6 +341,16 @@ export function Website() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="kpi-band" aria-label="Product highlights">
+          {KPIS.map((kpi) => (
+            <div key={kpi.label} className="kpi-card">
+              <div className="kpi-value">{kpi.value}</div>
+              <div className="kpi-label">{kpi.label}</div>
+              <div className="kpi-sub">{kpi.sub}</div>
+            </div>
+          ))}
         </div>
       </header>
 
@@ -312,14 +406,51 @@ export function Website() {
         <div className="site-section" style={{ paddingTop: 72, paddingBottom: 72 }}>
           <div className="site-section-head" style={{ marginBottom: 32 }}>
             <h2 className="site-h2">Built for every screen in the room.</h2>
-            <p className="site-sub">Native apps where it matters. Instant web receivers everywhere else.</p>
+            <p className="site-sub">Zero-APK Google Cast out of the box. Optional native TV app and web receivers everywhere else.</p>
           </div>
-          <div className="compat-chips">
+          <div className="compat-chips" style={{ marginBottom: 32 }}>
             {COMPATIBILITY.map((label) => (
               <span key={label} className="compat-chip">
                 {label}
               </span>
             ))}
+          </div>
+          <div className="compat-tiers">
+            {TV_COMPAT_TIERS.map((tier) => (
+              <div key={tier.title} className="compat-tier-card">
+                <span className={tier.badgeGreen ? "compare-badge compare-badge-green" : "compare-badge"}>
+                  {tier.badge}
+                </span>
+                <h3>{tier.title}</h3>
+                <p>{tier.desc}</p>
+              </div>
+            ))}
+          </div>
+          <div className="compare-wrap">
+            <table className="compare-table">
+              <thead>
+                <tr>
+                  <th>Capability</th>
+                  <th>
+                    <span className="compare-badge compare-badge-green">Zero-APK Google Cast</span>
+                  </th>
+                  <th>
+                    <span className="compare-badge">AirBeam TV App</span>
+                  </th>
+                  <th>Smart TV Browser</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISON_ROWS.map((row) => (
+                  <tr key={row.feature}>
+                    <td>{row.feature}</td>
+                    <td>{row.cast}</td>
+                    <td>{row.webrtc}</td>
+                    <td>{row.browser}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </section>

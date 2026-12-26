@@ -284,12 +284,20 @@ pub async fn run_cast_session(
     write_msg(&mut stream, "receiver-0", NS_RECEIVER, &launch_payload).await?;
 
     // 3. Wait for RECEIVER_STATUS with the app's transportId & sessionId
+    // Cold-starting Default Media Receiver on a streaming stick can take 5-12s with no interim frames.
     let mut transport_id = None;
     let mut session_id = None;
-    let wait_deadline = tokio::time::Instant::now() + Duration::from_secs(12);
+    let wait_deadline = tokio::time::Instant::now() + Duration::from_secs(20);
 
     while tokio::time::Instant::now() < wait_deadline {
-        let msg = read_msg(&mut stream, 3500).await?;
+        let msg = match read_msg(&mut stream, 8000).await {
+            Ok(m) => m,
+            Err(e) if e.contains("Timed out") => {
+                let _ = write_msg(&mut stream, "receiver-0", NS_HEARTBEAT, r#"{"type":"PING"}"#).await;
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
         if msg.namespace == NS_HEARTBEAT && msg.payload_utf8.contains("PING") {
             let _ = write_msg(&mut stream, "receiver-0", NS_HEARTBEAT, r#"{"type":"PONG"}"#).await;
             continue;
@@ -306,8 +314,10 @@ pub async fn run_cast_session(
     let tid = transport_id.ok_or_else(|| "TV did not launch the Cast Media Receiver in time.".to_string())?;
     let sid = session_id.unwrap_or_default();
 
-    // 4. Connect to the launched receiver app transport
+    // 4. Connect to the launched receiver app transport (small settle pause helps cold CC1AD845 web apps)
+    tokio::time::sleep(Duration::from_millis(250)).await;
     write_msg(&mut stream, &tid, NS_CONNECTION, r#"{"type":"CONNECT"}"#).await?;
+    tokio::time::sleep(Duration::from_millis(120)).await;
 
     // 5. LOAD the media or live stream URL
     let load_json = serde_json::json!({

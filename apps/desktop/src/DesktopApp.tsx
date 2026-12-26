@@ -107,6 +107,8 @@ export function DesktopApp() {
     tryInvoke<string>("get_primary_ip").then((ip) => {
       if (ip) setLocalIp(ip);
     });
+    // Pre-warm the embedded media server on app open so the first cast starts immediately
+    tryInvoke<number>("ensure_media_server");
   }, []);
 
   async function scanForTvs() {
@@ -274,6 +276,7 @@ export function DesktopApp() {
       // Strict FIFO sequential upload queue scoped exclusively to `streamId`
       let sentInit = false;
       let pendingInit = true;
+      let totalBytesSent = 0;
       let ingestChain = Promise.resolve();
       let resolveInit: (() => void) | null = null;
       const initReady = new Promise<void>((resolve) => {
@@ -291,10 +294,12 @@ export function DesktopApp() {
               method: "POST",
               body: blob,
             });
+            totalBytesSent += blob.size;
           } catch {
             // ignore if stopped
           } finally {
-            if (pendingInit && blob.size >= 1024) {
+            // Wait for a complete EBML header + opening keyframe (>= 4 KB) before launching the TV
+            if (pendingInit && totalBytesSent >= 4096) {
               pendingInit = false;
               if (resolveInit) {
                 resolveInit();
@@ -304,6 +309,9 @@ export function DesktopApp() {
           }
         });
       };
+
+      // Give Windows Graphics Capture a brief settle tick so the first frame is ready on cold start
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
 
       // Fast 150ms timeslice for crisp low-latency playback
       recorder.start(150);
@@ -315,9 +323,10 @@ export function DesktopApp() {
 
       setStatus(`Buffering ${sourceMode} stream (${resLabel} ${codecLabel})...`);
 
+      // Allow up to 5s on cold first-time screen capture initialization
       await Promise.race([
         initReady,
-        new Promise<void>((resolve) => window.setTimeout(resolve, 2000)),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 5000)),
       ]);
 
       const streamUrl = `http://${pcIp}:${mediaPort}/live/${streamId}.webm`;
