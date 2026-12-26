@@ -437,7 +437,7 @@ export function WebSender() {
         <a href="#/" className="wa-brand">
           <BrandMark size={22} />
           <span>{BRAND.name}</span>
-          <span style={{ color: "var(--ab-text-tertiary)", fontWeight: 400 }}>Sender</span>
+          <span className="wa-sender-tag" style={{ color: "var(--ab-text-tertiary)", fontWeight: 400 }}>Sender</span>
         </a>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span className="ab-pill">

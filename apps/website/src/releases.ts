@@ -23,6 +23,71 @@ export type VisitorOs =
   | "ios"
   | "other";
 
+const DIRECT_BASE = `https://github.com/${BRAND.github.owner}/${BRAND.github.repo}/releases/download/latest`;
+
+/**
+ * Guaranteed direct download links for the rolling `latest` release.
+ * Used immediately before the GitHub API responds — and whenever mobile networks
+ * hit GitHub's anonymous API rate limit — so APK/EXE/DMG downloads ALWAYS work on tap!
+ */
+export const FALLBACK_ASSETS: Partial<Record<PlatformKey, GitHubAsset>> = {
+  "windows-exe": {
+    name: `AirBeam_${BRAND.version}_x64-setup.exe`,
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam_${BRAND.version}_x64-setup.exe`,
+  },
+  "windows-msi": {
+    name: `AirBeam_${BRAND.version}_x64_en-US.msi`,
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam_${BRAND.version}_x64_en-US.msi`,
+  },
+  "macos-arm64": {
+    name: `AirBeam_${BRAND.version}_aarch64.dmg`,
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam_${BRAND.version}_aarch64.dmg`,
+  },
+  "macos-x64": {
+    name: `AirBeam_${BRAND.version}_x64.dmg`,
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam_${BRAND.version}_x64.dmg`,
+  },
+  "linux-appimage": {
+    name: `AirBeam_${BRAND.version}_amd64.AppImage`,
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam_${BRAND.version}_amd64.AppImage`,
+  },
+  "linux-deb": {
+    name: `AirBeam_${BRAND.version}_amd64.deb`,
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam_${BRAND.version}_amd64.deb`,
+  },
+  "linux-rpm": {
+    name: `AirBeam-${BRAND.version}-1.x86_64.rpm`,
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam-${BRAND.version}-1.x86_64.rpm`,
+  },
+  "android-tv": {
+    name: "AirBeam-AndroidTV.apk",
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam-AndroidTV.apk`,
+  },
+  "android-mobile": {
+    name: "AirBeam-Android.apk",
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam-Android.apk`,
+  },
+  "web-bundle": {
+    name: "AirBeam-Web.zip",
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/AirBeam-Web.zip`,
+  },
+  checksums: {
+    name: "SHA256SUMS.txt",
+    size: 0,
+    browser_download_url: `${DIRECT_BASE}/SHA256SUMS.txt`,
+  },
+};
+
 export function detectVisitorOs(): VisitorOs {
   const ua = navigator.userAgent.toLowerCase();
   const platform = (navigator.platform || "").toLowerCase();
@@ -44,18 +109,23 @@ interface RawGitHubRelease {
 }
 
 function mapRelease(data: RawGitHubRelease): ReleaseInfo {
-  const assetsByKey: Partial<Record<PlatformKey, GitHubAsset>> = {};
+  const assetsByKey: Partial<Record<PlatformKey, GitHubAsset>> = { ...FALLBACK_ASSETS };
   for (const asset of data.assets ?? []) {
     for (const rule of RELEASE_ASSET_RULES) {
-      if (!assetsByKey[rule.key] && rule.pattern.test(asset.name)) {
-        assetsByKey[rule.key] = asset;
+      if (!data.assets?.length) continue;
+      if (rule.pattern.test(asset.name)) {
+        // Prefer real API asset (with exact size and current version filename)
+        const existing = assetsByKey[rule.key];
+        if (!existing || existing.size === 0) {
+          assetsByKey[rule.key] = asset;
+        }
       }
     }
   }
   return {
-    tagName: data.tag_name || `v${BRAND.version}`,
+    tagName: data.tag_name || "latest",
     publishedAt: data.published_at || null,
-    htmlUrl: data.html_url || BRAND.github.releasesUrl,
+    htmlUrl: data.html_url || `${BRAND.github.releasesUrl}/tag/latest`,
     isLive: (data.assets?.length ?? 0) > 0,
     isPrerelease: Boolean(data.prerelease),
     assetsByKey,
@@ -63,17 +133,17 @@ function mapRelease(data: RawGitHubRelease): ReleaseInfo {
 }
 
 /**
- * Queries GitHub Releases list (includes pre-releases like the rolling `latest` tag
- * published on every push to main), falling back cleanly to the releases page.
+ * Queries GitHub Releases list (includes pre-releases like the rolling `latest` tag),
+ * falling back cleanly to direct `releases/download/latest/...` URLs.
  */
 export async function fetchLatestRelease(): Promise<ReleaseInfo> {
   const fallback: ReleaseInfo = {
-    tagName: `v${BRAND.version}`,
+    tagName: "latest",
     publishedAt: null,
-    htmlUrl: BRAND.github.releasesUrl,
-    isLive: false,
-    isPrerelease: false,
-    assetsByKey: {},
+    htmlUrl: `${BRAND.github.releasesUrl}/tag/latest`,
+    isLive: true,
+    isPrerelease: true,
+    assetsByKey: { ...FALLBACK_ASSETS },
   };
 
   try {
@@ -99,7 +169,7 @@ export function getPrimaryCta(os: VisitorOs, release: ReleaseInfo): {
   const map: Record<VisitorOs, { key?: PlatformKey; label: string; sublabel: string }> = {
     windows: { key: "windows-exe", label: "Download for Windows", sublabel: "Windows 10 / 11 · Installer (.exe)" },
     macos: { key: "macos-arm64", label: "Download for macOS", sublabel: "Apple Silicon & Intel (.dmg)" },
-    linux: { key: "linux-appimage", label: "Download for Linux", sublabel: "AppImage & Debian (.deb)" },
+    linux: { key: "linux-appimage", label: "Download for Linux", sublabel: "AppImage, Debian & RPM" },
     android: { key: "android-mobile", label: "Download for Android", sublabel: "Android 9+ (.apk)" },
     ios: { label: "Open Web Sender", sublabel: "Instant zero-install PWA for Safari" },
     other: { label: "Download AirBeam", sublabel: "Windows, macOS, Linux, Android & TV" },

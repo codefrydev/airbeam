@@ -17,19 +17,35 @@ import {
   IconWifi,
   IconZap,
 } from "@airbeam/ui";
-import { detectVisitorOs, fetchLatestRelease, getPrimaryCta, type ReleaseInfo } from "./releases";
+import {
+  detectVisitorOs,
+  FALLBACK_ASSETS,
+  fetchLatestRelease,
+  getPrimaryCta,
+  type ReleaseInfo,
+} from "./releases";
 
 type PreviewMode = "screen" | "video" | "photos" | "link";
 
 const PREVIEW_SCENES: Record<
   PreviewMode,
-  { label: string; badge: string; title: string; subtitle: string; gradient: string }
+  {
+    label: string;
+    badge: string;
+    title: string;
+    mobileTitle?: string;
+    subtitle: string;
+    mobileSubtitle?: string;
+    gradient: string;
+  }
 > = {
   screen: {
     label: "Screen",
     badge: "1080p · 60 fps · 6 ms",
     title: "Desktop mirrored live.",
+    mobileTitle: "Phone mirrored live.",
     subtitle: "Crisp low-latency WebRTC over your home Wi-Fi.",
+    mobileSubtitle: "Mirror your phone, camera & apps straight to any TV.",
     gradient:
       "radial-gradient(circle at 22% 20%, rgba(41,151,255,0.45), transparent 52%), radial-gradient(circle at 82% 85%, rgba(94,92,230,0.35), transparent 48%), #070709",
   },
@@ -232,14 +248,25 @@ const FAQS = [
 export function Website() {
   const [previewMode, setPreviewMode] = useState<PreviewMode>("screen");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [isMobileView, setIsMobileView] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(max-width: 640px)").matches : false
+  );
   const visitorOs = useMemo(() => detectVisitorOs(), []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 640px)");
+    const onChange = (e: MediaQueryListEvent) => setIsMobileView(e.matches);
+    setIsMobileView(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   const [release, setRelease] = useState<ReleaseInfo>({
-    tagName: `v${BRAND.version}`,
+    tagName: "latest",
     publishedAt: null,
-    htmlUrl: BRAND.github.releasesUrl,
-    isLive: false,
-    isPrerelease: false,
-    assetsByKey: {},
+    htmlUrl: `${BRAND.github.releasesUrl}/tag/latest`,
+    isLive: true,
+    isPrerelease: true,
+    assetsByKey: { ...FALLBACK_ASSETS },
   });
 
   useEffect(() => {
@@ -310,24 +337,31 @@ export function Website() {
           <div className="hero-tv-bezel">
             <div className="hero-tv-screen-bg" style={{ background: scene.gradient }} />
             <div className="hero-tv-content">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span className="ab-pill" style={{ background: "rgba(255,255,255,0.1)", color: "#fff", borderColor: "rgba(255,255,255,0.14)" }}>
+              <div className="hero-tv-top">
+                <span className="ab-pill hero-tv-status">
                   <span className="ab-dot ab-dot-live" />
-                  Living Room TV · AirBeam
+                  {isMobileView ? "Phone · AirBeam" : "Living Room TV · AirBeam"}
                 </span>
-                <span style={{ fontSize: 12, color: "rgba(255,255,255,0.68)", fontFamily: "var(--ab-font-mono)" }}>
+                <span className="hero-tv-badge">
                   {scene.badge}
                 </span>
               </div>
-              <div style={{ maxWidth: 460 }}>
-                <div style={{ fontSize: "clamp(24px, 3.6vw, 40px)", fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1.08 }}>
-                  {scene.title}
+              <div className="hero-tv-text">
+                <div className="hero-tv-title">
+                  {isMobileView && scene.mobileTitle ? scene.mobileTitle : scene.title}
                 </div>
-                <div style={{ fontSize: 15, color: "rgba(255,255,255,0.72)", marginTop: 8 }}>
-                  {scene.subtitle}
+                <div className="hero-tv-sub">
+                  {isMobileView && scene.mobileSubtitle ? scene.mobileSubtitle : scene.subtitle}
                 </div>
               </div>
             </div>
+            <div className="hero-home-bar" aria-hidden="true" />
+            <img
+              src="./iphone-frame.png"
+              alt=""
+              aria-hidden="true"
+              className="hero-iphone-frame"
+            />
           </div>
           <div className="hero-tv-stand" />
           <div className="hero-mode-bar" role="tablist" aria-label="Preview sharing mode">
@@ -530,7 +564,9 @@ export function Website() {
                       <div style={{ fontSize: 12, color: "var(--ab-text-secondary)" }}>{rule.osHint}</div>
                     </div>
                     <span className="ab-pill" style={{ fontSize: 12 }}>
-                      {asset ? `Download · ${formatBytes(asset.size)}` : "Release"}
+                      {asset && asset.size > 0
+                        ? `Download · ${formatBytes(asset.size)}`
+                        : "Download"}
                     </span>
                   </a>
                 );

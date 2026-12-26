@@ -2,18 +2,24 @@ package app.airbeam.tv
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.WindowManager
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
+import androidx.webkit.WebViewAssetLoader
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
@@ -52,7 +58,15 @@ class MainActivity : AppCompatActivity() {
         ).also { it.start() }
         registerMdnsService()
 
-        webView = WebView(this)
+        // Serve bundled Vite ES-module assets over https://appassets.androidplatform.net
+        // instead of file:// — fixes Chromium CORS white-screen block on <script type="module">.
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+        }
         setContentView(webView)
 
         webView.settings.apply {
@@ -61,14 +75,27 @@ class MainActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             cacheMode = WebSettings.LOAD_DEFAULT
             allowFileAccess = true
+            allowContentAccess = true
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
-        webView.webChromeClient = WebChromeClient()
-        webView.webViewClient = WebViewClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                Log.d("AirBeamTV", "${consoleMessage.messageLevel()}: ${consoleMessage.message()}")
+                return true
+            }
+        }
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                return assetLoader.shouldInterceptRequest(request.url)
+            }
+        }
         webView.addJavascriptInterface(NativeBridge(), "AirBeamNative")
 
         val localIp = findLocalIp()
-        webView.loadUrl("file:///android_asset/web/index.html?host=$localIp#/tv")
+        webView.loadUrl("https://appassets.androidplatform.net/assets/web/index.html?host=$localIp#/tv")
     }
 
     private fun registerMdnsService() {

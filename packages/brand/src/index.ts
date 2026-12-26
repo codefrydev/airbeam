@@ -46,6 +46,7 @@ export type PlatformKey =
   | "macos-x64"
   | "linux-appimage"
   | "linux-deb"
+  | "linux-rpm"
   | "android-tv"
   | "android-mobile"
   | "web-bundle"
@@ -113,6 +114,14 @@ export const RELEASE_ASSET_RULES: PlatformAssetRule[] = [
     group: "desktop",
     osHint: "Debian / Ubuntu / Mint",
     pattern: /\.deb$/i,
+  },
+  {
+    key: "linux-rpm",
+    label: "Linux RPM Package",
+    shortLabel: "Linux (.rpm)",
+    group: "desktop",
+    osHint: "Fedora / RHEL / openSUSE",
+    pattern: /\.rpm$/i,
   },
   {
     key: "android-tv",
